@@ -9,7 +9,7 @@ import 'package:sound_harbor/models/track.dart';
 import 'package:sound_harbor/services/database_service.dart';
 import 'package:sound_harbor/sources/source_registry.dart';
 
-enum RepeatMode {
+enum PlaybackRepeatMode {
   off,
   all,
   one,
@@ -49,7 +49,7 @@ class PlayerService extends ChangeNotifier {
   int _currentIndex = -1;
   bool _isLoadingTrack = false;
   bool _shuffle = false;
-  RepeatMode _repeatMode = RepeatMode.all;
+  PlaybackRepeatMode _repeatMode = PlaybackRepeatMode.all;
   String? _errorMessage;
 
   AudioPlayer get audioPlayer => _player;
@@ -66,7 +66,7 @@ class PlayerService extends ChangeNotifier {
       _player.processingState == ProcessingState.loading ||
       _player.processingState == ProcessingState.buffering;
   bool get shuffle => _shuffle;
-  RepeatMode get repeatMode => _repeatMode;
+  PlaybackRepeatMode get repeatMode => _repeatMode;
   double get speed => _player.speed;
   String? get errorMessage => _errorMessage;
 
@@ -178,7 +178,7 @@ class PlayerService extends ChangeNotifier {
     if (_currentIndex + 1 < _queue.length) {
       _currentIndex++;
       await _loadAndPlayIndex(_currentIndex);
-    } else if (_repeatMode == RepeatMode.all) {
+    } else if (_repeatMode == PlaybackRepeatMode.all) {
       _currentIndex = 0;
       await _loadAndPlayIndex(_currentIndex);
     }
@@ -193,7 +193,7 @@ class PlayerService extends ChangeNotifier {
     if (_currentIndex - 1 >= 0) {
       _currentIndex--;
       await _loadAndPlayIndex(_currentIndex);
-    } else if (_repeatMode == RepeatMode.all) {
+    } else if (_repeatMode == PlaybackRepeatMode.all) {
       _currentIndex = _queue.length - 1;
       await _loadAndPlayIndex(_currentIndex);
     }
@@ -206,12 +206,12 @@ class PlayerService extends ChangeNotifier {
 
   void cycleRepeatMode() {
     switch (_repeatMode) {
-      case RepeatMode.off:
-        _repeatMode = RepeatMode.all;
-      case RepeatMode.all:
-        _repeatMode = RepeatMode.one;
-      case RepeatMode.one:
-        _repeatMode = RepeatMode.off;
+      case PlaybackRepeatMode.off:
+        _repeatMode = PlaybackRepeatMode.all;
+      case PlaybackRepeatMode.all:
+        _repeatMode = PlaybackRepeatMode.one;
+      case PlaybackRepeatMode.one:
+        _repeatMode = PlaybackRepeatMode.off;
     }
     notifyListeners();
   }
@@ -222,7 +222,7 @@ class PlayerService extends ChangeNotifier {
   }
 
   Future<void> _handleTrackCompleted() async {
-    if (_repeatMode == RepeatMode.one) {
+    if (_repeatMode == PlaybackRepeatMode.one) {
       await _player.seek(Duration.zero);
       await _player.play();
       return;
@@ -230,7 +230,7 @@ class PlayerService extends ChangeNotifier {
     if (_queue.isEmpty) return;
     if (_shuffle ||
         _currentIndex + 1 < _queue.length ||
-        _repeatMode == RepeatMode.all) {
+        _repeatMode == PlaybackRepeatMode.all) {
       await skipNext();
     }
   }

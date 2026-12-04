@@ -311,10 +311,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                       IconButton(
                         tooltip: '循环模式',
                         icon: Icon(
-                          deps.player.repeatMode == RepeatMode.one
+                          deps.player.repeatMode == PlaybackRepeatMode.one
                               ? Icons.repeat_one_rounded
                               : Icons.repeat_rounded,
-                          color: deps.player.repeatMode == RepeatMode.off
+                          color: deps.player.repeatMode == PlaybackRepeatMode.off
                               ? null
                               : theme.colorScheme.primary,
                         ),
