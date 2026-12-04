@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sound_harbor/app_scope.dart';
 import 'package:sound_harbor/models/track.dart';
+import 'package:sound_harbor/ui/app_theme.dart';
 
 class ArchiveTracksSheet extends StatefulWidget {
   const ArchiveTracksSheet({
@@ -26,29 +27,67 @@ class _ArchiveTracksSheetState extends State<ArchiveTracksSheet> {
   @override
   Widget build(BuildContext context) {
     final deps = AppScope.of(context);
-    final theme = Theme.of(context);
+    final crimson = AppTheme.crimson(context);
+    final secondaryText = AppTheme.secondaryText(context);
+    final grad = AppTheme.artworkGradient(widget.collectionItem.id);
+    final hasArt = widget.collectionItem.artworkUrl != null &&
+        widget.collectionItem.artworkUrl!.isNotEmpty;
 
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.72,
-      minChildSize: 0.45,
-      maxChildSize: 0.94,
+      initialChildSize: 0.78,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
       builder: (context, scrollController) {
         return Column(
           children: [
             const SizedBox(height: 10),
             Container(
-              width: 40,
-              height: 4,
+              width: 36,
+              height: 4.5,
               decoration: BoxDecoration(
-                color: theme.colorScheme.outline,
-                borderRadius: BorderRadius.circular(2),
+                color: AppTheme.separator(context),
+                borderRadius: BorderRadius.circular(3),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
               child: Row(
                 children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      gradient: LinearGradient(colors: grad),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withAlpha(70),
+                          blurRadius: 14,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: hasArt
+                          ? Image.network(
+                              widget.collectionItem.artworkUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(
+                                Icons.album_rounded,
+                                color: Colors.white,
+                                size: 32,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.album_rounded,
+                              color: Colors.white,
+                              size: 32,
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,18 +96,27 @@ class _ArchiveTracksSheetState extends State<ArchiveTracksSheet> {
                           widget.collectionItem.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
+                          style: const TextStyle(
+                            fontSize: 18,
                             fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          widget.collectionItem.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: crimson,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${widget.collectionItem.artist} · Internet Archive',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurface.withAlpha(160),
-                          ),
+                          'Internet Archive · 免费公有领域合集',
+                          style: TextStyle(fontSize: 12, color: secondaryText),
                         ),
                       ],
                     ),
@@ -76,19 +124,21 @@ class _ArchiveTracksSheetState extends State<ArchiveTracksSheet> {
                 ],
               ),
             ),
-            const Divider(height: 1),
             Expanded(
               child: FutureBuilder<List<Track>>(
                 future: _future,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
+                    return Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          CircularProgressIndicator(),
-                          SizedBox(height: 12),
-                          Text('正在直连 Internet Archive 解析音轨列表...'),
+                          CircularProgressIndicator(color: crimson),
+                          const SizedBox(height: 12),
+                          Text(
+                            '正在解析合集音轨列表...',
+                            style: TextStyle(color: secondaryText),
+                          ),
                         ],
                       ),
                     );
@@ -100,13 +150,17 @@ class _ArchiveTracksSheetState extends State<ArchiveTracksSheet> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.error_outline_rounded, size: 42),
+                            Icon(
+                              Icons.error_outline_rounded,
+                              size: 42,
+                              color: secondaryText,
+                            ),
                             const SizedBox(height: 12),
                             Text(
                               '解析失败：${snapshot.error}',
                               textAlign: TextAlign.center,
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             FilledButton(
                               onPressed: () {
                                 setState(() {
@@ -114,7 +168,7 @@ class _ArchiveTracksSheetState extends State<ArchiveTracksSheet> {
                                       .resolveTracks(widget.collectionItem);
                                 });
                               },
-                              child: const Text('重试'),
+                              child: const Text('重新获取'),
                             ),
                           ],
                         ),
@@ -126,49 +180,76 @@ class _ArchiveTracksSheetState extends State<ArchiveTracksSheet> {
                   return Column(
                     children: [
                       Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
                         child: Row(
                           children: [
-                            Text(
-                              '共 ${tracks.length} 首可用音频',
-                              style: theme.textTheme.labelLarge,
+                            Expanded(
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: crimson,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: tracks.isEmpty
+                                    ? null
+                                    : () {
+                                        deps.player.playQueue(tracks);
+                                        Navigator.pop(context);
+                                      },
+                                icon: const Icon(Icons.play_arrow_rounded),
+                                label: const Text(
+                                  '播放',
+                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                              ),
                             ),
-                            const Spacer(),
-                            TextButton.icon(
-                              onPressed: tracks.isEmpty
-                                  ? null
-                                  : () {
-                                      deps.player.playQueue(tracks);
-                                      Navigator.pop(context);
-                                    },
-                              icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                              label: const Text('全部播放'),
-                            ),
-                            TextButton.icon(
-                              onPressed: tracks.isEmpty
-                                  ? null
-                                  : () {
-                                      for (final t in tracks.take(15)) {
-                                        deps.downloads.enqueueDownload(t);
-                                      }
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            '已将 ${tracks.take(15).length} 首加入离线下载队列',
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: FilledButton.tonalIcon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor:
+                                      AppTheme.surfaceGroup(context),
+                                  foregroundColor: crimson,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: tracks.isEmpty
+                                    ? null
+                                    : () {
+                                        for (final t in tracks.take(15)) {
+                                          deps.downloads.enqueueDownload(t);
+                                        }
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              '已将 ${tracks.take(15).length} 首加入离线下载队列',
+                                            ),
                                           ),
-                                        ),
-                                      );
-                                    },
-                              icon: const Icon(Icons.download_rounded, size: 18),
-                              label: const Text('批量下载'),
+                                        );
+                                      },
+                                icon: const Icon(Icons.cloud_download_outlined),
+                                label: Text(
+                                  '全部下载 (${tracks.length})',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
+                      const Divider(height: 0.5),
                       Expanded(
                         child: ListenableBuilder(
                           listenable: deps.downloads,
@@ -176,23 +257,29 @@ class _ArchiveTracksSheetState extends State<ArchiveTracksSheet> {
                             return ListView.separated(
                               controller: scrollController,
                               itemCount: tracks.length,
-                              separatorBuilder: (_, __) =>
-                                  const Divider(height: 1, indent: 16),
+                              separatorBuilder: (_, __) => const Padding(
+                                padding: EdgeInsets.only(left: 52, right: 16),
+                                child: Divider(height: 0.5),
+                              ),
                               itemBuilder: (context, index) {
                                 final track = tracks[index];
                                 final isDone =
                                     deps.downloads.isDownloaded(track.id);
                                 final task = deps.downloads.getTask(track.id);
                                 return ListTile(
-                                  leading: CircleAvatar(
-                                    radius: 16,
-                                    backgroundColor:
-                                        theme.colorScheme.primary.withAlpha(32),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 2,
+                                  ),
+                                  leading: SizedBox(
+                                    width: 24,
                                     child: Text(
                                       '${index + 1}',
+                                      textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        fontSize: 12,
-                                        color: theme.colorScheme.primary,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w500,
+                                        color: secondaryText,
                                       ),
                                     ),
                                   ),
@@ -200,6 +287,10 @@ class _ArchiveTracksSheetState extends State<ArchiveTracksSheet> {
                                     track.title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                   subtitle: Text(
                                     [
@@ -209,31 +300,37 @@ class _ArchiveTracksSheetState extends State<ArchiveTracksSheet> {
                                       if (track.formattedSize.isNotEmpty)
                                         track.formattedSize,
                                     ].join(' · '),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: secondaryText,
+                                    ),
                                   ),
                                   trailing: isDone
                                       ? const Icon(
-                                          Icons.download_done_rounded,
-                                          color: Color(0xFF34D399),
+                                          Icons.check_circle_rounded,
+                                          color: AppTheme.offlineGreen,
+                                          size: 20,
                                         )
                                       : (task != null && task.isActive)
                                           ? SizedBox(
-                                              width: 22,
-                                              height: 22,
+                                              width: 20,
+                                              height: 20,
                                               child: CircularProgressIndicator(
                                                 strokeWidth: 2,
+                                                color: crimson,
                                                 value: task.progress > 0
                                                     ? task.progress
                                                     : null,
                                               ),
                                             )
                                           : IconButton(
-                                              icon: const Icon(
-                                                Icons.download_rounded,
+                                              icon: Icon(
+                                                Icons.cloud_download_outlined,
+                                                color: crimson,
+                                                size: 20,
                                               ),
-                                              onPressed: () {
-                                                deps.downloads
-                                                    .enqueueDownload(track);
-                                              },
+                                              onPressed: () => deps.downloads
+                                                  .enqueueDownload(track),
                                             ),
                                   onTap: () {
                                     deps.player.playQueue(

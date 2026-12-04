@@ -1,14 +1,21 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:sound_harbor/app_scope.dart';
+import 'package:sound_harbor/ui/app_theme.dart';
 import 'package:sound_harbor/ui/screens/now_playing_screen.dart';
 
+/// Floating Apple Music Liquid Glass MiniPlayer pill positioned above the
+/// bottom navigation bar.
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({super.key});
 
   @override
   Widget build(BuildContext context) {
     final deps = AppScope.of(context);
-    final theme = Theme.of(context);
+    final isDark = AppTheme.isDark(context);
+    final crimson = AppTheme.crimson(context);
+    final highContrast = MediaQuery.of(context).highContrast;
 
     return ListenableBuilder(
       listenable: deps.player,
@@ -18,132 +25,175 @@ class MiniPlayer extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
-        return GestureDetector(
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const NowPlayingScreen(),
-              ),
-            );
-          },
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: theme.colorScheme.outline.withAlpha(90),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withAlpha(65),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+        final grad = AppTheme.artworkGradient(track.id);
+        final hasArt =
+            track.artworkUrl != null && track.artworkUrl!.isNotEmpty;
+
+        final fillColor = highContrast
+            ? AppTheme.surfaceGroup(context)
+            : (isDark
+                ? const Color(0xFF1E1E22).withAlpha(212)
+                : const Color(0xFFF9F9FB).withAlpha(224));
+
+        final pillBody = Container(
+          decoration: BoxDecoration(
+            color: fillColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withAlpha(28)
+                  : Colors.black.withAlpha(18),
+              width: 0.6,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          color: theme.colorScheme.primary.withAlpha(35),
-                          child: (track.artworkUrl != null &&
-                                  track.artworkUrl!.isNotEmpty)
-                              ? Image.network(
-                                  track.artworkUrl!,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Icon(
-                                    Icons.music_note_rounded,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                )
-                              : Icon(
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(isDark ? 115 : 32),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(7),
+                        gradient: LinearGradient(colors: grad),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withAlpha(45),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(7),
+                        child: hasArt
+                            ? Image.network(
+                                track.artworkUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(
                                   Icons.music_note_rounded,
-                                  color: theme.colorScheme.primary,
+                                  color: Colors.white,
+                                  size: 20,
                                 ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              track.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                              )
+                            : const Icon(
+                                Icons.music_note_rounded,
+                                color: Colors.white,
+                                size: 20,
                               ),
-                            ),
-                            Text(
-                              '${track.artist} · ${track.isDownloaded ? "本地离线" : track.sourceName}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color:
-                                    theme.colorScheme.onSurface.withAlpha(165),
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
-                      if (deps.player.isBuffering)
-                        const Padding(
-                          padding: EdgeInsets.all(10),
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
+                            ),
                           ),
-                        )
-                      else
-                        IconButton(
-                          icon: Icon(
-                            deps.player.isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            size: 28,
+                          Text(
+                            '${track.artist} · ${track.isDownloaded ? "本地离线" : track.sourceName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppTheme.secondaryText(context),
+                            ),
                           ),
-                          onPressed: deps.player.togglePlayPause,
+                        ],
+                      ),
+                    ),
+                    if (deps.player.isBuffering)
+                      Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: crimson,
+                          ),
                         ),
+                      )
+                    else
                       IconButton(
-                        icon: const Icon(Icons.skip_next_rounded, size: 26),
-                        onPressed: deps.player.skipNext,
+                        icon: Icon(
+                          deps.player.isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 28,
+                        ),
+                        onPressed: deps.player.togglePlayPause,
                       ),
-                    ],
+                    IconButton(
+                      icon: const Icon(Icons.fast_forward_rounded, size: 24),
+                      onPressed: deps.player.skipNext,
+                    ),
+                  ],
+                ),
+              ),
+              StreamBuilder<Duration>(
+                stream: deps.player.positionStream,
+                builder: (context, snapshot) {
+                  final pos = snapshot.data ?? deps.player.position;
+                  final total = deps.player.duration.inMilliseconds;
+                  final ratio = total > 0
+                      ? (pos.inMilliseconds / total).clamp(0.0, 1.0)
+                      : 0.0;
+                  return ClipRRect(
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(14),
+                    ),
+                    child: LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 2,
+                      color: crimson,
+                      backgroundColor: Colors.transparent,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+          child: GestureDetector(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  fullscreenDialog: true,
+                  builder: (_) => const NowPlayingScreen(),
+                ),
+              );
+            },
+            child: highContrast
+                ? pillBody
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      child: pillBody,
+                    ),
                   ),
-                ),
-                StreamBuilder<Duration>(
-                  stream: deps.player.positionStream,
-                  builder: (context, snapshot) {
-                    final pos = snapshot.data ?? deps.player.position;
-                    final total = deps.player.duration.inMilliseconds;
-                    final ratio = total > 0
-                        ? (pos.inMilliseconds / total).clamp(0.0, 1.0)
-                        : 0.0;
-                    return ClipRRect(
-                      borderRadius: const BorderRadius.vertical(
-                        bottom: Radius.circular(16),
-                      ),
-                      child: LinearProgressIndicator(
-                        value: ratio,
-                        minHeight: 2.5,
-                        backgroundColor: Colors.transparent,
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
           ),
         );
       },
