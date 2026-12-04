@@ -41,7 +41,7 @@ class Track {
   /// Whether the source permits downloading this track locally.
   final bool isDownloadable;
 
-  /// Whether playback/download requires resolving metadata first (e.g. Internet Archive item).
+  /// Whether playback/download needs a fresh URL or collection metadata.
   final bool requiresResolve;
 
   /// Open license or attribution string (e.g. "CC BY", "Public Domain").
@@ -56,6 +56,8 @@ class Track {
 
   /// Parent collection ID when applicable (e.g. Internet Archive item identifier).
   final String? collectionId;
+
+  bool get isCollection => requiresResolve && collectionId != null;
 
   bool get isDownloaded => localFilePath != null && localFilePath!.isNotEmpty;
 

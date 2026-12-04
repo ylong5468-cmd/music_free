@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sound_harbor/app_scope.dart';
 import 'package:sound_harbor/sources/jamendo_source.dart';
+import 'package:sound_harbor/sources/kugou_source.dart';
 import 'package:sound_harbor/ui/app_theme.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -11,6 +12,57 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  Future<void> _editKugouApiUrl() async {
+    final registry = AppScope.of(context).registry;
+    final formKey = GlobalKey<FormState>();
+    var apiUrl = registry.kugouApiUrl;
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('配置酷狗 API'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            initialValue: apiUrl,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            decoration: const InputDecoration(
+              labelText: '服务地址',
+              hintText: 'http://192.168.1.10:3000',
+              helperText: '填写手机可访问的 KuGouMusicApi 地址，留空可停用。',
+              helperMaxLines: 2,
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) {
+              final url = (value ?? '').trim();
+              if (url.isEmpty || KugouSource.parseApiUrl(url) != null) {
+                return null;
+              }
+              return '请输入 HTTP 或 HTTPS 服务地址';
+            },
+            onSaved: (value) => apiUrl = (value ?? '').trim(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final form = formKey.currentState!;
+              if (!form.validate()) return;
+              form.save();
+              Navigator.pop(ctx, apiUrl);
+            },
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (saved != null) await registry.setKugouApiUrl(saved);
+  }
+
   Future<void> _editJamendoClientId() async {
     final deps = AppScope.of(context);
     final controller = TextEditingController(
@@ -146,6 +198,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 await _editJamendoClientId();
                                 return;
                               }
+                              if (infos[i].id == KugouSource.sourceId &&
+                                  val &&
+                                  deps.registry.kugouApiUrl.isEmpty) {
+                                await _editKugouApiUrl();
+                                return;
+                              }
                               await deps.registry
                                   .setSourceEnabled(infos[i].id, val);
                             },
@@ -174,6 +232,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     ),
                                   ),
                                 ],
+                              ),
+                            ),
+                          if (infos[i].id == KugouSource.sourceId)
+                            ListTile(
+                              title: Text(
+                                deps.registry.kugouApiUrl.isEmpty
+                                    ? '设置酷狗 API 地址'
+                                    : deps.registry.kugouApiUrl,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: secondaryText,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: TextButton(
+                                onPressed: _editKugouApiUrl,
+                                child: Text(
+                                  '设置',
+                                  style: TextStyle(color: crimson),
+                                ),
                               ),
                             ),
                           if (i < infos.length - 1)
@@ -267,7 +345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 155),
                     child: Text(
-                      '声屿 SoundHarbor 采用零服务器纯端侧架构，所有音源请求与本地下载均在手机端完成。仅在创作者或开源协议允许时开放免费离线下载。',
+                      '内置音源由手机直连，可选的酷狗音源使用你配置的 API。离线下载取决于音源授权。',
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.5,

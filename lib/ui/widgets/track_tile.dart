@@ -53,8 +53,7 @@ class TrackTile extends StatelessWidget {
           children: [
             InkWell(
               onTap: () {
-                if (track.requiresResolve &&
-                    track.sourceId == 'internet_archive') {
+                if (track.isCollection) {
                   showModalBottomSheet<void>(
                     context: context,
                     isScrollControlled: true,
@@ -116,7 +115,7 @@ class TrackTile extends StatelessWidget {
                                   color: AppTheme.offlineGreen,
                                 ),
                                 const SizedBox(width: 3),
-                              ] else if (track.requiresResolve) ...[
+                              ] else if (track.isCollection) ...[
                                 Container(
                                   margin: const EdgeInsets.only(right: 6),
                                   padding: const EdgeInsets.symmetric(
@@ -312,14 +311,14 @@ class _DownloadActionButton extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return IconButton(
-      tooltip: track.requiresResolve ? '展开并下载音频' : '免费下载到本地',
+      tooltip: track.isCollection ? '展开并下载音频' : '免费下载到本地',
       icon: Icon(
         Icons.cloud_download_outlined,
         size: 20,
         color: crimson,
       ),
       onPressed: () {
-        if (track.requiresResolve && track.sourceId == 'internet_archive') {
+        if (track.isCollection) {
           showModalBottomSheet<void>(
             context: context,
             isScrollControlled: true,
@@ -361,7 +360,7 @@ class _TrackMoreMenu extends StatelessWidget {
           case 'play':
             onPlay();
           case 'queue':
-            final resolved = track.requiresResolve
+            final resolved = track.isCollection
                 ? await deps.registry.resolvePlayableTrack(track)
                 : track;
             deps.player.addToQueue(resolved);
@@ -371,7 +370,7 @@ class _TrackMoreMenu extends StatelessWidget {
               );
             }
           case 'favorite':
-            final resolved = track.requiresResolve
+            final resolved = track.isCollection
                 ? await deps.registry.resolvePlayableTrack(track)
                 : track;
             final liked = await deps.database.toggleFavorite(resolved);
@@ -381,7 +380,7 @@ class _TrackMoreMenu extends StatelessWidget {
               );
             }
           case 'playlist':
-            final resolved = track.requiresResolve
+            final resolved = track.isCollection
                 ? await deps.registry.resolvePlayableTrack(track)
                 : track;
             if (context.mounted) {
@@ -401,7 +400,7 @@ class _TrackMoreMenu extends StatelessWidget {
       },
       itemBuilder: (context) => [
         const PopupMenuItem(value: 'play', child: Text('立即播放')),
-        if (track.requiresResolve && track.sourceId == 'internet_archive')
+        if (track.isCollection)
           const PopupMenuItem(value: 'inspect', child: Text('查看专辑全部音轨')),
         const PopupMenuItem(value: 'queue', child: Text('插播到待播队列')),
         const PopupMenuItem(value: 'favorite', child: Text('喜欢 / 取消喜欢')),

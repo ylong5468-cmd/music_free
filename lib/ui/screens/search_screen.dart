@@ -84,6 +84,7 @@ class _SearchScreenState extends State<SearchScreen> {
   String? _selectedSourceId;
   bool _searching = false;
   bool _hasSearched = false;
+  int _searchRequest = 0;
   SearchAggregateResult? _result;
   List<String> _history = const [];
 
@@ -110,19 +111,25 @@ class _SearchScreenState extends State<SearchScreen> {
     _controller.selection = TextSelection.collapsed(offset: query.length);
 
     final deps = AppScope.of(context);
+    final request = ++_searchRequest;
     setState(() {
+      final selected = _selectedSourceId;
+      if (selected != null && !deps.registry.isSourceEnabled(selected)) {
+        _selectedSourceId = null;
+      }
       _searching = true;
       _hasSearched = true;
     });
+    final sourceId = _selectedSourceId;
 
     await deps.database.saveSearchQuery(query);
     final res = await deps.registry.searchAll(
       query,
-      onlySourceId: _selectedSourceId,
+      onlySourceId: sourceId,
     );
     final history = await deps.database.getSearchHistory();
 
-    if (mounted) {
+    if (mounted && request == _searchRequest) {
       setState(() {
         _searching = false;
         _result = res;
@@ -231,6 +238,8 @@ class _SearchScreenState extends State<SearchScreen> {
                               onPressed: () {
                                 _controller.clear();
                                 setState(() {
+                                  _searchRequest++;
+                                  _searching = false;
                                   _hasSearched = false;
                                   _result = null;
                                 });
@@ -305,7 +314,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 CircularProgressIndicator(color: crimson),
                 const SizedBox(height: 14),
                 Text(
-                  '正在直连检索多个免费曲库...',
+                  '正在搜索歌曲…',
                   style: TextStyle(color: secondaryText),
                 ),
               ],
@@ -441,6 +450,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final tracks = result.tracks;
 
     if (tracks.isEmpty) {
+      final errors = result.errorsBySource;
       return [
         SliverFillRemaining(
           hasScrollBody: false,
@@ -452,13 +462,22 @@ class _SearchScreenState extends State<SearchScreen> {
                 children: [
                   Icon(Icons.search_off_rounded, size: 48, color: secondaryText),
                   const SizedBox(height: 12),
-                  const Text(
-                    '未找到相关曲目',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                  Text(
+                    errors.isEmpty ? '未找到相关曲目' : '搜索未返回结果',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '建议尝试英文关键词或切换上方音源筛选。',
+                    errors.isEmpty
+                        ? '试试其他关键词或切换上方音源。'
+                        : errors.entries.map((entry) {
+                            final name = deps.registry.getById(entry.key)
+                                ?.info.name;
+                            return '${name ?? entry.key}：${entry.value}';
+                          }).join('\n'),
                     style: TextStyle(fontSize: 13, color: secondaryText),
                     textAlign: TextAlign.center,
                   ),
@@ -471,7 +490,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     final singlePlayableTracks =
-        tracks.where((t) => !t.requiresResolve).toList(growable: false);
+        tracks.where((t) => !t.isCollection).toList(growable: false);
 
     return [
       SliverToBoxAdapter(
@@ -511,8 +530,7 @@ class _SearchScreenState extends State<SearchScreen> {
               track: track,
               showDivider: index < tracks.length - 1,
               onPlay: () {
-                if (!track.requiresResolve &&
-                    singlePlayableTracks.isNotEmpty) {
+                if (!track.isCollection) {
                   deps.player.playTrack(
                     track,
                     contextQueue: singlePlayableTracks,

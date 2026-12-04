@@ -5,6 +5,7 @@ import 'package:sound_harbor/models/track.dart';
 import 'package:sound_harbor/sources/audius_source.dart';
 import 'package:sound_harbor/sources/internet_archive_source.dart';
 import 'package:sound_harbor/sources/jamendo_source.dart';
+import 'package:sound_harbor/sources/kugou_source.dart';
 import 'package:sound_harbor/sources/music_source.dart';
 import 'package:sound_harbor/sources/openverse_source.dart';
 
@@ -30,12 +31,14 @@ class SourceRegistry extends ChangeNotifier {
     _jamendo = JamendoSource(
       clientId: _prefs.getString(_jamendoClientIdKey) ?? '',
     );
+    _kugou = KugouSource(apiUrl: _prefs.getString(_kugouApiUrlKey) ?? '');
 
     _sources = [
       _internetArchive,
       _audius,
       _openverse,
       _jamendo,
+      _kugou,
     ];
 
     for (final source in _sources) {
@@ -47,12 +50,14 @@ class SourceRegistry extends ChangeNotifier {
 
   static const String _enabledPrefix = 'source_enabled_';
   static const String _jamendoClientIdKey = 'jamendo_client_id';
+  static const String _kugouApiUrlKey = 'kugou_api_url';
 
   final SharedPreferences _prefs;
   late final InternetArchiveSource _internetArchive;
   late final AudiusSource _audius;
   late final OpenverseSource _openverse;
   late final JamendoSource _jamendo;
+  late final KugouSource _kugou;
   late final List<MusicSource> _sources;
   final Map<String, bool> _enabledMap = {};
 
@@ -63,9 +68,13 @@ class SourceRegistry extends ChangeNotifier {
       .toList(growable: false);
 
   String get jamendoClientId => _jamendo.clientId;
+  String get kugouApiUrl => _kugou.apiUrl;
 
   bool isSourceEnabled(String sourceId) {
     if (sourceId == JamendoSource.sourceId && !_jamendo.isConfigured) {
+      return false;
+    }
+    if (sourceId == KugouSource.sourceId && !_kugou.isConfigured) {
       return false;
     }
     return _enabledMap[sourceId] ?? true;
@@ -86,6 +95,20 @@ class SourceRegistry extends ChangeNotifier {
       await _prefs.setBool('$_enabledPrefix${JamendoSource.sourceId}', true);
     }
     notifyListeners();
+  }
+
+  Future<void> setKugouApiUrl(String apiUrl) async {
+    final trimmed = apiUrl.trim();
+    if (trimmed.isNotEmpty && KugouSource.parseApiUrl(trimmed) == null) {
+      throw const FormatException('请输入有效的 HTTP 或 HTTPS 服务地址');
+    }
+    if (trimmed.isEmpty) {
+      await _prefs.remove(_kugouApiUrlKey);
+    } else {
+      await _prefs.setString(_kugouApiUrlKey, trimmed);
+    }
+    _kugou.apiUrl = trimmed;
+    await setSourceEnabled(KugouSource.sourceId, trimmed.isNotEmpty);
   }
 
   MusicSource? getById(String sourceId) {
@@ -179,6 +202,7 @@ class SourceRegistry extends ChangeNotifier {
   }
 
   static String _friendlyError(Object err) {
+    if (err is KugouApiException) return err.message;
     final msg = err.toString();
     if (msg.contains('TimeoutException') || msg.contains('receiveTimeout')) {
       return '请求超时';

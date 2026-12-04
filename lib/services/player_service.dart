@@ -25,7 +25,8 @@ class PlayerService extends ChangeNotifier {
         _registry = registry {
     _subscriptions.add(
       _player.playerStateStream.listen((state) {
-        if (state.processingState == ProcessingState.completed) {
+        if (state.processingState == ProcessingState.completed &&
+            !_isLoadingTrack) {
           unawaited(_handleTrackCompleted());
         }
         notifyListeners();
@@ -48,6 +49,7 @@ class PlayerService extends ChangeNotifier {
   final List<Track> _queue = [];
   int _currentIndex = -1;
   bool _isLoadingTrack = false;
+  int _loadRequest = 0;
   bool _shuffle = false;
   PlaybackRepeatMode _repeatMode = PlaybackRepeatMode.all;
   String? _errorMessage;
@@ -123,6 +125,9 @@ class PlayerService extends ChangeNotifier {
 
     if (_queue.isEmpty) {
       _currentIndex = -1;
+      _loadRequest++;
+      _isLoadingTrack = false;
+      _errorMessage = null;
       await _player.stop();
       notifyListeners();
       return;
@@ -146,14 +151,21 @@ class PlayerService extends ChangeNotifier {
   }
 
   Future<void> togglePlayPause() async {
-    if (currentTrack == null) return;
+    if (currentTrack == null || _isLoadingTrack) return;
+    if (_errorMessage != null) {
+      await _loadAndPlayIndex(_currentIndex);
+      return;
+    }
     if (_player.playing) {
       await _player.pause();
     } else {
+      final request = _loadRequest;
       if (_player.processingState == ProcessingState.completed) {
         await _player.seek(Duration.zero);
       }
-      await _player.play();
+      if (request == _loadRequest) {
+        unawaited(_playLoadedTrack(request));
+      }
     }
     notifyListeners();
   }
@@ -237,32 +249,38 @@ class PlayerService extends ChangeNotifier {
 
   Future<void> _loadAndPlayIndex(int index) async {
     if (index < 0 || index >= _queue.length) return;
+    final request = ++_loadRequest;
+    final queuedTrack = _queue[index];
     _isLoadingTrack = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      var track = _queue[index];
+      if (_player.playing) await _player.pause();
+      if (request != _loadRequest) return;
+      var track = queuedTrack;
 
       // 1. Check offline storage first
       final localRecord = await _database.getDownloadedTrack(track.id);
+      if (request != _loadRequest) return;
       if (localRecord != null &&
           localRecord.localFilePath != null &&
           File(localRecord.localFilePath!).existsSync()) {
         track = localRecord;
-        _queue[index] = track;
       } else if (track.requiresResolve ||
           (track.streamUrl == null && !track.isDownloaded)) {
-        // 2. Lazy-resolve Internet Archive items right before playback
+        // Resolve collections or short-lived stream URLs when playback starts.
         track = await _registry.resolvePlayableTrack(track);
-        // Check again if the resolved sub-track is already downloaded
-        final resolvedLocal = await _database.getDownloadedTrack(track.id);
-        if (resolvedLocal != null &&
-            resolvedLocal.localFilePath != null &&
-            File(resolvedLocal.localFilePath!).existsSync()) {
-          track = resolvedLocal;
+        if (request != _loadRequest) return;
+        if (track.id != queuedTrack.id) {
+          final resolvedLocal = await _database.getDownloadedTrack(track.id);
+          if (request != _loadRequest) return;
+          if (resolvedLocal != null &&
+              resolvedLocal.localFilePath != null &&
+              File(resolvedLocal.localFilePath!).existsSync()) {
+            track = resolvedLocal;
+          }
         }
-        _queue[index] = track;
       }
 
       final artUri = (track.artworkUrl != null && track.artworkUrl!.isNotEmpty)
@@ -293,17 +311,34 @@ class PlayerService extends ChangeNotifier {
       await _player.setAudioSource(
         AudioSource.uri(audioUri, tag: mediaItem),
       );
-      await _player.play();
+      if (request != _loadRequest) return;
+      if (!track.requiresResolve || track.isDownloaded) {
+        _queue[_currentIndex] = track;
+      }
+      unawaited(_playLoadedTrack(request));
     } catch (e) {
-      _errorMessage = '播放失败: $e';
+      if (request == _loadRequest) _errorMessage = '播放失败: $e';
     } finally {
-      _isLoadingTrack = false;
+      if (request == _loadRequest) {
+        _isLoadingTrack = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _playLoadedTrack(int request) async {
+    try {
+      await _player.play();
+    } catch (error) {
+      if (request != _loadRequest) return;
+      _errorMessage = '播放失败: $error';
       notifyListeners();
     }
   }
 
   @override
   void dispose() {
+    _loadRequest++;
     for (final sub in _subscriptions) {
       sub.cancel();
     }
